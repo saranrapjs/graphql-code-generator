@@ -780,7 +780,9 @@ export class SelectionSetToObject<Config extends ParsedDocumentsConfig = ParsedD
 
     // Optimization: Do not create new dependentTypes if fragment typename exists in cache
     // 2-layer cache: LOC => Field Selection Type Combination => cachedTypeString
-    const objMap = this._processor.typeCache.get(this._selectionSet.loc) ?? new Map<string, [string, string]>();
+    const objMap =
+      (this._selectionSet.loc && this._processor.typeCache.get(this._selectionSet.loc)) ??
+      new Map<string, [string, string]>();
     this._processor.typeCache.set(this._selectionSet.loc, objMap);
 
     const cacheHashKey = `${fieldSelections.join(',')} @ ${possibleTypes.join('|')}`;

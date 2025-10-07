@@ -41,7 +41,7 @@ describe('TypeScript Operations Plugin', () => {
           }
         }
       `);
-      const config = { noExport: true, preResolveTypes: false };
+      const config = { noExport: true, preResolveTypes: false, mergeFragmentTypes: false };
       const { content } = await plugin(schema, [{ location: 'test-file.ts', document: ast }], config, {
         outputFile: '',
       });
@@ -4495,6 +4495,72 @@ export type Q2Query = { search: Array<
   });
 
   describe('Issues', () => {
+    it('Should handle selectionSet merging correctly, when operations select similar fields for different operations', async () => {
+      // Use the new schema pattern: SomeParent -> Members union -> MemberA/MemberB with same field name
+      // Query A: selects field only on MemberA (via multiple inline fragments)
+      // Query B: selects field on both MemberA and MemberB (via multiple inline fragments)
+      // Both will have loc=undefined due to merging, same field name, but different union member selections
+      const astA = parse(/* GraphQL */ `
+        query UnionTestA {
+          someParent {
+            parentField {
+              ... on MemberA {
+                field
+              }
+            }
+            parentField {
+              ... on MemberA {
+                field
+              }
+            }
+          }
+        }
+      `);
+
+      const astB = parse(/* GraphQL */ `
+        query UnionTestB {
+          someParent {
+            parentField {
+              ... on MemberA {
+                field
+              }
+            }
+            parentField {
+              ... on MemberB {
+                field
+              }
+            }
+          }
+        }
+      `);
+      const config = { preResolveTypes: true, extractAllFieldsToTypes: true };
+      const { content } = await plugin(
+        schema,
+        [
+          { location: 'test-file-a.ts', document: astA },
+          { location: 'test-file-b.ts', document: astB },
+        ],
+        config,
+        {
+          outputFile: '',
+        }
+      );
+      expect(content).toContain(
+        "UnionTestAQuery_someParent_SomeParent_parentField_MemberA = { __typename?: 'MemberA', field: string }"
+      );
+      expect(content).toContain(
+        "UnionTestAQuery_someParent_SomeParent_parentField_MemberB = { __typename?: 'MemberB' }"
+      );
+
+      expect(content).toContain(
+        "UnionTestBQuery_someParent_SomeParent_parentField_MemberA = { __typename?: 'MemberA', field: string }"
+      );
+      expect(content).toContain(
+        "UnionTestBQuery_someParent_SomeParent_parentField_MemberB = { __typename?: 'MemberB', field: string }"
+      );
+      await validate(content, config);
+    });
+
     it('#4212 - Should merge TS arrays in a more elegant way', async () => {
       const testSchema = buildSchema(/* GraphQL */ `
         type Item {

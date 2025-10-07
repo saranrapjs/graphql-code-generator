@@ -13,11 +13,13 @@ export const schema = buildSchema(/* GraphQL */ `
     email: String!
     profile: Profile
     role: Role
+    name: String!
   }
 
   type Profile {
     age: Int
     firstName: String!
+    name: String!
   }
 
   type Mutation {
@@ -56,6 +58,20 @@ export const schema = buildSchema(/* GraphQL */ `
     ADMIN
   }
 
+  type MemberA {
+    field: String!
+  }
+
+  type MemberB {
+    field: String!
+  }
+
+  union Members = MemberA | MemberB
+
+  type SomeParent {
+    parentField: Members
+  }
+
   union MyUnion = User | Profile
 
   union AnyNotification = TextNotification | ImageNotification
@@ -64,6 +80,7 @@ export const schema = buildSchema(/* GraphQL */ `
   type Query {
     me: User
     unionTest: MyUnion
+    someParent: SomeParent
     notifications: [Notifiction!]!
     mixedNotifications: [AnyNotification!]!
     search(term: String!): [SearchResult!]!
